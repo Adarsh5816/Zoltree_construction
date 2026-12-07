@@ -16,11 +16,13 @@ const envSchema = z.object({
   API_URL: z.string().default('http://localhost:4000'),
   DATABASE_URL: z
     .string()
+    .trim()
     .default('postgresql://zoltree:zoltree_secret@localhost:5432/sitebooks?schema=public'),
-  JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-minimum-32-characters-long'),
-  JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-minimum-32-characters-long'),
+  JWT_ACCESS_SECRET: z.string().trim().min(16).default('dev-access-secret-minimum-32-characters-long'),
+  JWT_REFRESH_SECRET: z.string().trim().min(16).default('dev-refresh-secret-minimum-32-characters-long'),
   ENCRYPTION_KEY: z
     .string()
+    .trim()
     .regex(/^[0-9a-fA-F]{64}$/)
     .default('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
   BACKUP_ENCRYPTION_KEY: z.string().default('zoltree-dev-backup-key-replace-in-prod'),
