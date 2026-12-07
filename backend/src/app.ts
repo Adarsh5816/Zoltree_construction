@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import fs from 'node:fs';
 import { env } from './config/env.js';
+import { prisma } from './infrastructure/prisma.js';
 import { errorMiddleware } from './infrastructure/errors.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { organizationsRouter } from './modules/organizations/organizations.routes.js';
@@ -68,8 +69,17 @@ export function createApp() {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
   });
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
+  app.get('/api/health', async (req, res, next) => {
+    try {
+      if (req.query.db === '1') {
+        await prisma.$queryRawUnsafe('SELECT 1');
+        res.json({ status: 'ok', db: 'connected', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
+        return;
+      }
+      res.json({ status: 'ok', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Vercel Cron endpoint for daily reminders & overdue invoice checks

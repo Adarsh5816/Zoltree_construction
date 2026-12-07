@@ -27,6 +27,10 @@ export function asyncHandler(
   };
 }
 
+function sanitizeDbError(msg: string): string {
+  return msg.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, '[REDACTED_DB_URL]').slice(0, 300);
+}
+
 export function errorMiddleware(
   err: unknown,
   _req: Request,
@@ -68,6 +72,27 @@ export function errorMiddleware(
       });
       return;
     }
+    if (['P1000', 'P1001', 'P1002', 'P1003', 'P2021', 'P2022'].includes(err.code)) {
+      console.error('Database request error:', err.code, err.message);
+      res.status(500).json({
+        error: {
+          code: `DB_${err.code}`,
+          message: sanitizeDbError(err.message),
+        },
+      });
+      return;
+    }
+  }
+
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error('Database initialization error:', err.errorCode, err.message);
+    res.status(500).json({
+      error: {
+        code: err.errorCode ? `DB_${err.errorCode}` : 'DB_INIT_ERROR',
+        message: sanitizeDbError(err.message),
+      },
+    });
+    return;
   }
 
   console.error('Unhandled error:', err);
