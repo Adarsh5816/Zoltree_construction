@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Search, Users } from 'lucide-react';
 import { getOrgDateString } from '@zoltree/shared';
@@ -55,7 +55,14 @@ export function AttendanceRunner({ projectId, initialDate }: { projectId: string
 
   const [mode, setMode] = useState<'INDIVIDUAL' | 'GROUP'>('INDIVIDUAL');
   const [attendanceDate, setAttendanceDate] = useState(initialDate ?? today);
-  const [scope, setScope] = useState<'PROJECT' | 'ALL'>('PROJECT');
+  const [scope, setScope] = useState<'PROJECT' | 'ALL'>('ALL');
+
+  useEffect(() => {
+    if (initialDate) {
+      setAttendanceDate(initialDate);
+      setPreviewData(null);
+    }
+  }, [initialDate]);
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [selected, setSelected] = useState<Record<string, SelectedEntry>>({});
@@ -347,8 +354,8 @@ export function AttendanceRunner({ projectId, initialDate }: { projectId: string
                 ))}
               </Select>
               <Select value={scope} onChange={(e) => setScope(e.target.value as 'PROJECT' | 'ALL')}>
+                <option value="ALL">All Created Workers</option>
                 <option value="PROJECT">Project Assigned Workers</option>
-                <option value="ALL">All Company Workers</option>
               </Select>
             </div>
 

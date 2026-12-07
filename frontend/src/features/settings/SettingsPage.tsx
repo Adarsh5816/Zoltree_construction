@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Send } from 'lucide-react';
+import { Pencil, Send } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, Input, Select } from '../../components/ui/primitives';
@@ -27,13 +27,21 @@ export function SettingsPage() {
     password: '',
     role: 'SITE_SUPERVISOR',
   });
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [editMemberForm, setEditMemberForm] = useState({
+    fullName: '',
+    phone: '',
+    role: 'SITE_SUPERVISOR',
+    isActive: true,
+    password: '',
+  });
 
   const { data: membersData } = useQuery<{
     members: Array<{
       id: string;
       role: string;
       isActive: boolean;
-      user: { fullName: string; email: string };
+      user: { fullName: string; email: string; phone?: string | null };
     }>;
   }>({
     queryKey: ['org-members'],
@@ -63,6 +71,21 @@ export function SettingsPage() {
     mutationFn: () => api.post('/organization/members', memberForm),
     onSuccess: () => {
       setMemberForm({ fullName: '', email: '', password: '', role: 'SITE_SUPERVISOR' });
+      qc.invalidateQueries({ queryKey: ['org-members'] });
+    },
+  });
+
+  const editMemberMut = useMutation({
+    mutationFn: () =>
+      api.patch(`/organization/members/${editingMemberId}`, {
+        fullName: editMemberForm.fullName,
+        phone: editMemberForm.phone || null,
+        role: editMemberForm.role,
+        isActive: editMemberForm.isActive,
+        ...(editMemberForm.password ? { password: editMemberForm.password } : {}),
+      }),
+    onSuccess: () => {
+      setEditingMemberId(null);
       qc.invalidateQueries({ queryKey: ['org-members'] });
     },
   });
@@ -165,12 +188,89 @@ export function SettingsPage() {
             </form>
             <div className="space-y-2 pt-2 border-t border-slate-100 text-sm">
               {membersData?.members.map((m) => (
-                <div key={m.id} className="flex justify-between py-1.5">
-                  <span>{m.user.fullName} ({m.user.email})</span>
-                  <Badge tone="info">{m.role}</Badge>
+                <div key={m.id} className="flex flex-wrap items-center justify-between py-1.5 gap-2">
+                  <div>
+                    <span>{m.user.fullName} ({m.user.email})</span>
+                    {!m.isActive && <Badge tone="danger" className="ml-2">INACTIVE</Badge>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="info">{m.role}</Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingMemberId(m.id);
+                        setEditMemberForm({
+                          fullName: m.user.fullName,
+                          phone: m.user.phone ?? '',
+                          role: m.role,
+                          isActive: m.isActive,
+                          password: '',
+                        });
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
+            {editingMemberId && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  editMemberMut.mutate();
+                }}
+                className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3"
+              >
+                <Input
+                  label="Full Name"
+                  required
+                  value={editMemberForm.fullName}
+                  onChange={(e) => setEditMemberForm({ ...editMemberForm, fullName: e.target.value })}
+                />
+                <Input
+                  label="Phone"
+                  value={editMemberForm.phone}
+                  onChange={(e) => setEditMemberForm({ ...editMemberForm, phone: e.target.value })}
+                />
+                <Select
+                  label="Role"
+                  value={editMemberForm.role}
+                  onChange={(e) => setEditMemberForm({ ...editMemberForm, role: e.target.value })}
+                >
+                  <option value="OWNER">Owner</option>
+                  <option value="PROJECT_MANAGER">Project Manager</option>
+                  <option value="SITE_SUPERVISOR">Site Supervisor</option>
+                  <option value="ACCOUNTANT">Accountant</option>
+                  <option value="CLIENT">Client User</option>
+                </Select>
+                <Select
+                  label="Account Status"
+                  value={editMemberForm.isActive ? 'ACTIVE' : 'INACTIVE'}
+                  onChange={(e) => setEditMemberForm({ ...editMemberForm, isActive: e.target.value === 'ACTIVE' })}
+                >
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                </Select>
+                <Input
+                  label="Reset Password (Optional)"
+                  type="password"
+                  minLength={8}
+                  placeholder="Leave blank to keep existing"
+                  value={editMemberForm.password}
+                  onChange={(e) => setEditMemberForm({ ...editMemberForm, password: e.target.value })}
+                />
+                <div className="sm:col-span-2 flex gap-2">
+                  <Button type="submit" disabled={editMemberMut.isPending}>
+                    {editMemberMut.isPending ? 'Saving...' : 'Save User'}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setEditingMemberId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
           </Card>
 
           <Card className="p-5 space-y-4">

@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, Pencil } from 'lucide-react';
 import { getOrgDateString } from '@zoltree/shared';
 import { api, API_BASE, fmtMoney } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Badge, Button, Card, Input, LoadingSpinner } from '../../components/ui/primitives';
+import { Badge, Button, Card, Input, LoadingSpinner, Select } from '../../components/ui/primitives';
 
 interface WorkerProfileResponse {
   worker: {
     id: string;
     workerCode: string;
     fullName: string;
-    category: { name: string };
+    category: { id: string; name: string };
     mobileNumber?: string | null;
+    address?: string | null;
+    notes?: string | null;
     dailyWageMinor: string;
     overtimeHourlyRateMinor?: string | null;
     employmentStatus: string;
@@ -70,11 +72,42 @@ export function WorkerProfilePage() {
 
   const [rateForm, setRateForm] = useState({ dailyWageMajor: '', effectiveFrom: today, reason: '' });
   const [adjForm, setAdjForm] = useState({ adjustmentDate: today, signedAmountMajor: '', reason: '' });
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({
+    fullName: '',
+    categoryId: '',
+    mobileNumber: '',
+    address: '',
+    employmentStatus: 'ACTIVE',
+    notes: '',
+  });
 
   const { data, isLoading } = useQuery<WorkerProfileResponse>({
     queryKey: ['worker', id],
     queryFn: () => api.get(`/workers/${id}`),
     enabled: Boolean(id),
+  });
+
+  const { data: catData } = useQuery<{ categories: Array<{ id: string; name: string }> }>({
+    queryKey: ['worker-categories'],
+    queryFn: () => api.get('/organization/worker-categories'),
+  });
+
+  const editMut = useMutation({
+    mutationFn: () =>
+      api.patch(`/workers/${id}`, {
+        fullName: editForm.fullName,
+        categoryId: editForm.categoryId,
+        mobileNumber: editForm.mobileNumber || null,
+        address: editForm.address || null,
+        employmentStatus: editForm.employmentStatus,
+        notes: editForm.notes || null,
+      }),
+    onSuccess: () => {
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ['worker', id] });
+      qc.invalidateQueries({ queryKey: ['workers'] });
+    },
   });
 
   const rateMut = useMutation({
@@ -107,7 +140,24 @@ export function WorkerProfilePage() {
           </div>
           <h1 className="text-2xl font-bold text-slate-900 mt-1">{w.fullName}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setEditForm({
+                fullName: w.fullName,
+                categoryId: w.category.id,
+                mobileNumber: w.mobileNumber ?? '',
+                address: w.address ?? '',
+                employmentStatus: w.employmentStatus,
+                notes: w.notes ?? '',
+              });
+              setEditing(!editing);
+            }}
+          >
+            <Pencil className="h-4 w-4" /> Edit Worker
+          </Button>
           <a
             href={`${API_BASE}/workers/${w.id}/statement?format=pdf`}
             className="inline-flex items-center gap-2 rounded-xl bg-zoltree-navy text-white px-4 py-2.5 text-xs font-semibold"
@@ -122,6 +172,69 @@ export function WorkerProfilePage() {
           </a>
         </div>
       </div>
+
+      {editing && (
+        <Card className="p-5 border-2 border-zoltree-navy">
+          <h3 className="font-bold text-slate-900 mb-3">Edit Worker Details</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              editMut.mutate();
+            }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
+            <Input
+              label="Full Name"
+              required
+              value={editForm.fullName}
+              onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+            />
+            <Select
+              label="Category"
+              value={editForm.categoryId}
+              onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
+            >
+              {catData?.categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            <Input
+              label="Mobile Number"
+              value={editForm.mobileNumber}
+              onChange={(e) => setEditForm({ ...editForm, mobileNumber: e.target.value })}
+            />
+            <Select
+              label="Employment Status"
+              value={editForm.employmentStatus}
+              onChange={(e) => setEditForm({ ...editForm, employmentStatus: e.target.value })}
+            >
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="INACTIVE">INACTIVE</option>
+              <option value="ON_HOLD">ON_HOLD</option>
+            </Select>
+            <Input
+              label="Address"
+              value={editForm.address}
+              onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+            />
+            <Input
+              label="Notes"
+              value={editForm.notes}
+              onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+            />
+            <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+              <Button type="submit" disabled={editMut.isPending}>
+                {editMut.isPending ? 'Saving...' : 'Save Worker Details'}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Card className="p-4"><div className="text-xs text-slate-500">Distinct Days Worked</div><div className="text-lg font-bold">{b.distinctWorkingDates} ({(b.totalUnitsMilli / 1000).toFixed(2)} units)</div></Card>

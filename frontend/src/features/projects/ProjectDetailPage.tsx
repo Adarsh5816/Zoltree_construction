@@ -41,6 +41,14 @@ export function ProjectDetailPage() {
   const [calView, setCalView] = useState<'weekly' | 'monthly'>('weekly');
   const [calRefDate, setCalRefDate] = useState(today);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [dayAction, setDayAction] = useState<'NONE' | 'ATTENDANCE' | 'PURCHASE'>('NONE');
+  const [dayPurForm, setDayPurForm] = useState({
+    itemName: '',
+    quantity: '1',
+    unit: 'nos',
+    lineTotalMajor: '',
+    paymentStatus: 'UNPAID',
+  });
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
 
   const { data: projData, isLoading } = useQuery<{
@@ -285,6 +293,29 @@ export function ProjectDetailPage() {
     },
   });
 
+  const dayPurMut = useMutation({
+    mutationFn: () =>
+      api.post(`/projects/${projectId}/expenses`, {
+        purchaseDate: selectedDay,
+        paymentStatus: dayPurForm.paymentStatus,
+        items: [
+          {
+            itemName: dayPurForm.itemName,
+            quantity: dayPurForm.quantity,
+            unit: dayPurForm.unit,
+            lineTotalMajor: dayPurForm.lineTotalMajor,
+          },
+        ],
+      }),
+    onSuccess: () => {
+      setDayPurForm({ itemName: '', quantity: '1', unit: 'nos', lineTotalMajor: '', paymentStatus: 'UNPAID' });
+      setDayAction('NONE');
+      qc.invalidateQueries({ queryKey: ['project', projectId, 'calendar'] });
+      qc.invalidateQueries({ queryKey: ['project', projectId, 'daily-log', selectedDay] });
+      qc.invalidateQueries({ queryKey: ['project', projectId, 'expenses'] });
+    },
+  });
+
   const dayLogMut = useMutation({
     mutationFn: (payload: { date: string; dayStatus: 'WORK_DAY' | 'HOLIDAY' | 'NO_WORK'; workDescription?: string }) =>
       api.put(`/projects/${projectId}/daily-log/${payload.date}`, {
@@ -413,13 +444,21 @@ export function ProjectDetailPage() {
                   selectedDay === d.date ? 'ring-2 ring-teal-500' : ''
                 }`}
               >
-                <div onClick={() => setSelectedDay(d.date)} className="space-y-2">
+                <div
+                  onClick={() => {
+                    setSelectedDay(d.date);
+                    setDayAction('NONE');
+                  }}
+                  className="space-y-2"
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900">{d.date}</span>
                     {d.dayStatus !== 'WORK_DAY' ? (
                       <Badge tone="neutral">{d.dayStatus}</Badge>
                     ) : d.missingUpdate ? (
                       <Badge tone="danger">Missing</Badge>
+                    ) : d.date > today && d.workersPresent === 0 && d.purchaseExpenseMinor === '0' ? (
+                      <Badge tone="neutral">Upcoming</Badge>
                     ) : (
                       <Badge tone="success">Updated</Badge>
                     )}
@@ -458,8 +497,18 @@ export function ProjectDetailPage() {
                   >
                     Mark No Work
                   </Button>
-                  <Button size="sm" onClick={() => setTab('attendance')}>
-                    Add Attendance
+                  <Button
+                    size="sm"
+                    variant={dayAction === 'PURCHASE' ? 'navy' : 'outline'}
+                    onClick={() => setDayAction(dayAction === 'PURCHASE' ? 'NONE' : 'PURCHASE')}
+                  >
+                    + Add Purchase
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setDayAction(dayAction === 'ATTENDANCE' ? 'NONE' : 'ATTENDANCE')}
+                  >
+                    {dayAction === 'ATTENDANCE' ? 'Hide Multi-Select Workers' : '+ Add Attendance (Multi-Select)'}
                   </Button>
                 </div>
               </div>
@@ -469,12 +518,84 @@ export function ProjectDetailPage() {
                 <div>Purchases: <strong>{fmtMoney(dayData.totals.totalPurchasesMinor, currency)}</strong></div>
                 <div>Total: <strong>{fmtMoney(dayData.totals.totalDailyExpenseMinor, currency)}</strong></div>
               </div>
+
+              {dayAction === 'PURCHASE' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    dayPurMut.mutate();
+                  }}
+                  className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+                >
+                  <Input
+                    label="Item Name"
+                    required
+                    placeholder="Cement / Sand / Diesel"
+                    value={dayPurForm.itemName}
+                    onChange={(e) => setDayPurForm({ ...dayPurForm, itemName: e.target.value })}
+                  />
+                  <Input
+                    label="Qty"
+                    type="number"
+                    step="0.01"
+                    value={dayPurForm.quantity}
+                    onChange={(e) => setDayPurForm({ ...dayPurForm, quantity: e.target.value })}
+                  />
+                  <Input
+                    label="Unit"
+                    value={dayPurForm.unit}
+                    onChange={(e) => setDayPurForm({ ...dayPurForm, unit: e.target.value })}
+                  />
+                  <Input
+                    label="Amount"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={dayPurForm.lineTotalMajor}
+                    onChange={(e) => setDayPurForm({ ...dayPurForm, lineTotalMajor: e.target.value })}
+                  />
+                  <Select
+                    label="Status"
+                    value={dayPurForm.paymentStatus}
+                    onChange={(e) => setDayPurForm({ ...dayPurForm, paymentStatus: e.target.value })}
+                  >
+                    <option value="UNPAID">Unpaid</option>
+                    <option value="PAID">Paid</option>
+                  </Select>
+                  <Button type="submit" disabled={dayPurMut.isPending}>
+                    {dayPurMut.isPending ? 'Saving...' : 'Save Purchase'}
+                  </Button>
+                </form>
+              )}
+
+              {dayAction === 'ATTENDANCE' && (
+                <div className="pt-3 border-t border-slate-200">
+                  <h4 className="text-sm font-bold text-slate-800 mb-3">
+                    Select Created Workers for {selectedDay} (Multi-Select)
+                  </h4>
+                  <AttendanceRunner projectId={projectId!} initialDate={selectedDay} />
+                </div>
+              )}
+
               {dayData.attendance.length > 0 && (
                 <div className="text-xs space-y-1">
+                  <div className="font-semibold text-slate-600 uppercase">Workers Present</div>
                   {dayData.attendance.map((a) => (
                     <div key={a.id} className="flex justify-between py-1 border-b border-slate-100">
                       <span>{a.worker.fullName} ({a.worker.category.name}) — {a.attendanceType}</span>
                       <span className="font-mono font-semibold">{fmtMoney(a.wageAccrual?.totalWageMinor, currency)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {dayData.purchases.length > 0 && (
+                <div className="text-xs space-y-1 pt-2">
+                  <div className="font-semibold text-slate-600 uppercase">Purchases on {selectedDay}</div>
+                  {dayData.purchases.map((pur) => (
+                    <div key={pur.id} className="flex justify-between py-1 border-b border-slate-100">
+                      <span>{pur.expenseRefNo} — {pur.paymentStatus}</span>
+                      <span className="font-mono font-semibold">{fmtMoney(pur.totalAmountMinor, currency)}</span>
                     </div>
                   ))}
                 </div>

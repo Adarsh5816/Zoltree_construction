@@ -566,6 +566,17 @@ export const attendanceService = {
           },
         });
 
+        await tx.projectWorker.upsert({
+          where: { projectId_workerId: { projectId, workerId: item.workerId } },
+          update: { isActive: true, unassignedAt: null },
+          create: {
+            organizationId: ctx.organizationId!,
+            projectId,
+            workerId: item.workerId,
+            isActive: true,
+          },
+        });
+
         const accrual = await tx.wageAccrual.create({
           data: {
             organizationId: ctx.organizationId!,

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { EmploymentStatus } from '@prisma/client';
 import { prisma, serializeJsonSafe } from '../../infrastructure/prisma.js';
 import { AppError, asyncHandler, paramStr } from '../../infrastructure/errors.js';
+import { encryptSensitive } from '../../infrastructure/crypto.js';
+import { auditFromContext, recordAuditLog } from '../../infrastructure/audit.js';
 import { authenticate, requireOrg, requirePermission } from '../../middleware/auth.js';
 import { workersService } from './workers.service.js';
 import { reportsService } from '../reports/reports.service.js';
@@ -85,6 +87,11 @@ workersRouter.patch(
         mobileNumber: z.string().max(20).nullable().optional(),
         address: z.string().max(500).nullable().optional(),
         employmentStatus: z.nativeEnum(EmploymentStatus).optional(),
+        bankAccountName: z.string().max(120).nullable().optional(),
+        bankAccountNo: z.string().max(40).nullable().optional(),
+        bankIfsc: z.string().max(20).nullable().optional(),
+        bankName: z.string().max(100).nullable().optional(),
+        upiId: z.string().max(100).nullable().optional(),
         notes: z.string().max(1000).nullable().optional(),
         assignedProjectIds: z.array(z.string()).optional(),
       })
@@ -103,12 +110,32 @@ workersRouter.patch(
         mobileNumber: body.mobileNumber,
         address: body.address,
         employmentStatus: body.employmentStatus,
+        ...(body.bankAccountName !== undefined
+          ? { bankAccountNameEnc: body.bankAccountName ? encryptSensitive(body.bankAccountName) : null }
+          : {}),
+        ...(body.bankAccountNo !== undefined
+          ? { bankAccountNoEnc: body.bankAccountNo ? encryptSensitive(body.bankAccountNo) : null }
+          : {}),
+        ...(body.bankIfsc !== undefined
+          ? { bankIfscEnc: body.bankIfsc ? encryptSensitive(body.bankIfsc) : null }
+          : {}),
+        ...(body.bankName !== undefined
+          ? { bankNameEnc: body.bankName ? encryptSensitive(body.bankName) : null }
+          : {}),
+        ...(body.upiId !== undefined
+          ? { upiIdEnc: body.upiId ? encryptSensitive(body.upiId) : null }
+          : {}),
         notes: body.notes,
       },
     });
     if (body.assignedProjectIds) {
       await workersService.assignProjects(req.ctx!, existing.id, body.assignedProjectIds);
     }
+    await recordAuditLog(
+      auditFromContext(req.ctx!, 'WORKER_UPDATED', 'Worker', existing.id, {
+        fields: Object.keys(body),
+      })
+    );
     res.json(serializeJsonSafe({ worker: updated }));
   })
 );

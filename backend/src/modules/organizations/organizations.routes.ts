@@ -239,6 +239,9 @@ organizationsRouter.post(
 );
 
 const updateMemberSchema = z.object({
+  fullName: z.string().min(2).max(100).optional(),
+  phone: z.string().max(20).nullable().optional(),
+  password: z.string().min(8).max(128).optional(),
   role: z.nativeEnum(OrgRole).optional(),
   scopeAllProjects: z.boolean().optional(),
   isActive: z.boolean().optional(),
@@ -256,7 +259,20 @@ organizationsRouter.patch(
     });
     if (!existing) throw new AppError(404, 'NOT_FOUND', 'Member not found');
 
+    const newPasswordHash = body.password ? await hashPassword(body.password) : undefined;
+
     const updated = await prisma.$transaction(async (tx) => {
+      if (body.fullName !== undefined || body.phone !== undefined || newPasswordHash !== undefined) {
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: {
+            ...(body.fullName !== undefined ? { fullName: body.fullName.trim() } : {}),
+            ...(body.phone !== undefined ? { phone: body.phone?.trim() || null } : {}),
+            ...(newPasswordHash !== undefined ? { passwordHash: newPasswordHash } : {}),
+          },
+        });
+      }
+
       const mem = await tx.organizationMember.update({
         where: { id: existing.id },
         data: {
@@ -264,6 +280,7 @@ organizationsRouter.patch(
           scopeAllProjects: body.scopeAllProjects ?? existing.scopeAllProjects,
           isActive: body.isActive ?? existing.isActive,
         },
+        include: { user: { select: { id: true, email: true, fullName: true, phone: true } } },
       });
 
       if (body.projectIds) {
