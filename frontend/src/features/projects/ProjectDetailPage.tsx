@@ -10,7 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { addDaysToDateStr, getOrgDateString } from '@zoltree/shared';
-import { api, fmtMoney } from '../../lib/api';
+import { api, API_BASE, fmtMoney } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, Input, LoadingSpinner, Select } from '../../components/ui/primitives';
 import { AttendanceRunner } from '../attendance/AttendanceRunner';
@@ -655,7 +655,7 @@ export function ProjectDetailPage() {
                       </Button>
                     )}
                     <a
-                      href={`/api/v1/invoices/${i.id}/pdf`}
+                      href={`${API_BASE}/invoices/${i.id}/pdf`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-xs font-semibold text-teal-700 hover:underline"
@@ -690,7 +690,7 @@ export function ProjectDetailPage() {
               <div key={a.id} className="flex items-center justify-between py-2 border-b border-slate-100">
                 <span>{a.fileName} ({a.entityType})</span>
                 <a
-                  href={`/api/v1/attachments/${a.id}/download`}
+                  href={`${API_BASE}/attachments/${a.id}/download`}
                   target="_blank"
                   rel="noreferrer"
                   className="text-xs font-semibold text-teal-700 hover:underline"

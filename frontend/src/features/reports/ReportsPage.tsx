@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Eye } from 'lucide-react';
 import { REPORT_TYPES, ReportType } from '@zoltree/shared';
-import { api } from '../../lib/api';
+import { api, API_BASE } from '../../lib/api';
 import { Button, Card, Input, Select } from '../../components/ui/primitives';
 
 const REPORT_LABELS: Record<ReportType, string> = {
@@ -108,7 +108,7 @@ export function ReportsPage() {
             <Eye className="h-4 w-4" /> {isFetching ? 'Generating...' : 'Preview Report'}
           </Button>
           <a
-            href={`/api/v1/reports/${reportType}?${buildQs({ format: 'pdf' })}`}
+            href={`${API_BASE}/reports/${reportType}?${buildQs({ format: 'pdf' })}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 rounded-xl zoltree-gradient text-white px-4 py-2.5 text-sm font-semibold"
@@ -116,7 +116,7 @@ export function ReportsPage() {
             <Download className="h-4 w-4" /> Download PDF
           </a>
           <a
-            href={`/api/v1/reports/${reportType}?${buildQs({ format: 'xlsx' })}`}
+            href={`${API_BASE}/reports/${reportType}?${buildQs({ format: 'xlsx' })}`}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold"
           >
             <Download className="h-4 w-4" /> Download Excel (.xlsx)

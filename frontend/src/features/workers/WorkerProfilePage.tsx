@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { getOrgDateString } from '@zoltree/shared';
-import { api, fmtMoney } from '../../lib/api';
+import { api, API_BASE, fmtMoney } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, Input, LoadingSpinner } from '../../components/ui/primitives';
 
@@ -109,13 +109,13 @@ export function WorkerProfilePage() {
         </div>
         <div className="flex gap-2">
           <a
-            href={`/api/v1/workers/${w.id}/statement?format=pdf`}
+            href={`${API_BASE}/workers/${w.id}/statement?format=pdf`}
             className="inline-flex items-center gap-2 rounded-xl bg-zoltree-navy text-white px-4 py-2.5 text-xs font-semibold"
           >
             <Download className="h-4 w-4" /> Statement PDF
           </a>
           <a
-            href={`/api/v1/workers/${w.id}/statement?format=xlsx`}
+            href={`${API_BASE}/workers/${w.id}/statement?format=xlsx`}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold"
           >
             <Download className="h-4 w-4" /> Excel
@@ -245,7 +245,7 @@ export function WorkerProfilePage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-mono font-bold text-emerald-700">{fmtMoney(p.amountMinor, currency)}</span>
-                  <a href={`/api/v1/worker-payments/${p.id}/receipt`} className="text-xs text-teal-700 hover:underline">
+                  <a href={`${API_BASE}/worker-payments/${p.id}/receipt`} className="text-xs text-teal-700 hover:underline">
                     Receipt
                   </a>
                 </div>

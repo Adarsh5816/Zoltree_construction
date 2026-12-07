@@ -10,8 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+export const API_BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     credentials: 'include',
     headers: {
@@ -21,7 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (res.status === 401 && path !== '/auth/login' && path !== '/auth/refresh') {
-    const refreshRes = await fetch('/api/v1/auth/refresh', {
+    const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
     });

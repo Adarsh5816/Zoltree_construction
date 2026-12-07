@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, fmtMoney } from '../../lib/api';
+import { api, API_BASE, fmtMoney } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../../components/ui/primitives';
 
@@ -75,7 +75,7 @@ export function InvoicesPage() {
                       </Button>
                     )}
                     <a
-                      href={`/api/v1/invoices/${i.id}/pdf`}
+                      href={`${API_BASE}/invoices/${i.id}/pdf`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-xs font-semibold text-teal-700 hover:underline"

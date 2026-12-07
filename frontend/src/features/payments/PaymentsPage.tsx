@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getOrgDateString } from '@zoltree/shared';
-import { api, fmtMoney } from '../../lib/api';
+import { api, API_BASE, fmtMoney } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, Input, LoadingSpinner, Select } from '../../components/ui/primitives';
 
@@ -190,7 +190,7 @@ export function PaymentsPage() {
               <div className="flex items-center gap-3">
                 <span className="font-mono font-bold">{fmtMoney(p.amountMinor, currency)}</span>
                 <a
-                  href={`/api/v1/worker-payments/${p.id}/receipt`}
+                  href={`${API_BASE}/worker-payments/${p.id}/receipt`}
                   className="text-xs font-semibold text-teal-700 hover:underline"
                 >
                   Receipt PDF
