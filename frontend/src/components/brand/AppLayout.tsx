@@ -51,7 +51,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     ...(!isClient && role !== 'SITE_SUPERVISOR'
       ? [{ to: '/reports', label: 'Reports', icon: FileSpreadsheet }]
       : []),
-    { to: '/settings', label: 'Settings & Telegram', icon: Settings },
+    { to: '/settings', label: 'Settings', icon: Settings },
     ...(isAdmin ? [{ to: '/admin', label: 'Super Admin', icon: ShieldCheck }] : []),
   ];
 

@@ -1,8 +1,19 @@
 import { PrismaClient } from '@prisma/client';
 
-export const prisma = new PrismaClient({
-  log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
-});
+const globalForPrisma = globalThis as unknown as { __zoltreePrisma?: PrismaClient };
+
+export const prisma =
+  globalForPrisma.__zoltreePrisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+  });
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.__zoltreePrisma = prisma;
+} else {
+  // Also cache across warm serverless invocations in production
+  globalForPrisma.__zoltreePrisma = prisma;
+}
 
 /**
  * Recursively converts BigInt and Prisma Decimal values into JSON-safe strings.

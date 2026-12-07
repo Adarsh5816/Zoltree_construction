@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Send } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card, Input, Select } from '../../components/ui/primitives';
@@ -10,7 +10,6 @@ export function SettingsPage() {
   const qc = useQueryClient();
   const isOwner = me?.context.orgRole === 'OWNER';
 
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: string } | null>(null);
   const [catName, setCatName] = useState('');
   const [orgForm, setOrgForm] = useState({
     name: me?.organization?.name ?? '',
@@ -47,11 +46,6 @@ export function SettingsPage() {
     queryKey: ['org-members'],
     queryFn: () => api.get('/organization/members'),
     enabled: me?.context.orgRole !== 'CLIENT',
-  });
-
-  const pairMut = useMutation({
-    mutationFn: () => api.post<{ code: string; expiresAt: string }>('/auth/telegram-pairing-code'),
-    onSuccess: (res) => setPairing(res),
   });
 
   const updateOrgMut = useMutation({
@@ -93,42 +87,9 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Organization Settings & Telegram</h1>
-        <p className="text-sm text-slate-500">Configure currency, timezone, invoice defaults, team roles & Telegram pairing</p>
+        <h1 className="text-2xl font-bold text-slate-900">Organization Settings</h1>
+        <p className="text-sm text-slate-500">Configure currency, timezone, invoice defaults, team roles & worker categories</p>
       </div>
-
-      {/* Telegram Pairing Card */}
-      <Card className="p-5 space-y-3 border-teal-200">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Send className="h-4 w-4 text-teal-700" /> Link Telegram Account
-            </h3>
-            <p className="text-xs text-slate-500">
-              Generate a single-use 8-character pairing code (valid 10 mins) and send <code>/link CODE</code> to the Zoltree SiteBooks Bot.
-            </p>
-          </div>
-          <Button onClick={() => pairMut.mutate()} disabled={pairMut.isPending}>
-            Generate Pairing Code
-          </Button>
-        </div>
-
-        {pairing && (
-          <div className="rounded-xl bg-zoltree-navy text-white p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-xs text-teal-300">Send this command to your Zoltree Telegram Bot:</div>
-              <div className="text-xl font-mono font-bold tracking-widest mt-1">/link {pairing.code}</div>
-            </div>
-            <div className="text-xs opacity-75">Expires: {new Date(pairing.expiresAt).toLocaleTimeString()}</div>
-          </div>
-        )}
-
-        {(me?.telegramLinks?.length ?? 0) > 0 && (
-          <div className="text-xs text-emerald-700 font-semibold">
-            ✓ Linked Telegram accounts: {me?.telegramLinks.map((t) => t.firstName || t.telegramUsername || 'User').join(', ')}
-          </div>
-        )}
-      </Card>
 
       {isOwner && (
         <Card className="p-5 space-y-4">

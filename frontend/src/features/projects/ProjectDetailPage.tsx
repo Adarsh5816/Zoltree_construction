@@ -868,14 +868,6 @@ export function ProjectDetailPage() {
                 >
                   <Share2 className="h-3.5 w-3.5" /> Share WhatsApp
                 </a>
-                <a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(p.googleMapsUrl)}&text=${encodeURIComponent(`Site Location for ${p.name}`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 text-white px-4 py-2 text-xs font-semibold"
-                >
-                  <Share2 className="h-3.5 w-3.5" /> Share Telegram
-                </a>
               </div>
             </div>
           ) : (

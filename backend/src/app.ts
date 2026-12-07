@@ -21,6 +21,7 @@ import { dashboardsRouter } from './modules/dashboards/dashboards.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { attachmentsRouter } from './modules/attachments/attachments.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
+import { notificationsService } from './modules/notifications/notifications.service.js';
 import { createTelegramBot, createTelegramRouter } from './modules/telegram/telegram.bot.js';
 
 export function createApp() {
@@ -32,7 +33,15 @@ export function createApp() {
       contentSecurityPolicy: false,
     })
   );
-  const allowedOrigins = env.APP_URL.split(',').map((o) => o.trim()).filter(Boolean);
+  const allowedOrigins = Array.from(
+    new Set([
+      ...env.APP_URL.split(',').map((o) => o.trim()).filter(Boolean),
+      ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+      ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+        : []),
+    ])
+  );
   app.use(
     cors({
       origin: allowedOrigins,
@@ -58,6 +67,24 @@ export function createApp() {
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
+  });
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', product: 'Zoltree SiteBooks', tagline: 'ABSORB AND UPGRADE' });
+  });
+
+  // Vercel Cron endpoint for daily reminders & overdue invoice checks
+  app.get('/api/v1/cron/daily-checks', async (req, res, next) => {
+    try {
+      const expected = process.env.CRON_SECRET;
+      if (expected && req.headers.authorization !== `Bearer ${expected}`) {
+        res.status(401).json({ error: 'Unauthorized cron invocation' });
+        return;
+      }
+      const result = await notificationsService.runScheduledChecks();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      next(err);
+    }
   });
 
   const bot =
