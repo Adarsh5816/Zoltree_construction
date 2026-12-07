@@ -1,0 +1,1223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum OrgRole {
+  OWNER
+  PROJECT_MANAGER
+  SITE_SUPERVISOR
+  ACCOUNTANT
+  CLIENT
+}
+
+enum SubscriptionPlan {
+  TRIAL
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
+enum RevenueRecognitionMethod {
+  INVOICED
+  CASH_RECEIVED
+  ACCRUAL
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum BillingMethod {
+  FIXED_PRICE
+  COST_PLUS
+  ITEM_RATE
+  MILESTONE
+}
+
+enum ProjectRole {
+  MANAGER
+  SUPERVISOR
+  CLIENT_VIEWER
+}
+
+enum BudgetCategory {
+  LABOUR
+  MATERIALS
+  SUBCONTRACT
+  EQUIPMENT
+  OVERHEAD
+  TOTAL
+}
+
+enum DayWorkStatus {
+  WORK_DAY
+  HOLIDAY
+  NO_WORK
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+  ON_HOLD
+}
+
+enum AdjustmentStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  REVERSED
+}
+
+enum WorkSegment {
+  DEFAULT
+  MORNING
+  AFTERNOON
+  NIGHT
+}
+
+enum AttendanceType {
+  FULL_DAY
+  HALF_DAY
+  HOURLY
+  ABSENT
+  CUSTOM
+}
+
+enum AttendanceStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REVERSED
+}
+
+enum AttendanceApprovalAction {
+  SUBMITTED
+  APPROVED
+  EXCEPTION_APPROVED
+  EDITED
+  REVERSED
+}
+
+enum AccrualStatus {
+  ACTIVE
+  REVERSED
+}
+
+enum GroupLabourStatus {
+  APPROVED
+  REVERSED
+}
+
+enum SourceChannel {
+  WEB
+  TELEGRAM
+  SYSTEM_JOB
+}
+
+enum WorkerPaymentType {
+  WAGE_SETTLEMENT
+  ADVANCE
+  ADVANCE_RECOVERY
+  REFUND_REVERSAL
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
+enum AllocationStrategy {
+  SINGLE_PROJECT
+  MULTI_PROJECT
+  FIFO_OLDEST
+  ADVANCE
+}
+
+enum PaymentApprovalStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REVERSED
+}
+
+enum ExpenseCategory {
+  MATERIALS
+  EQUIPMENT
+  FUEL
+  TRANSPORT
+  SUBCONTRACT
+  UTILITIES
+  OTHER
+}
+
+enum ExpensePaymentStatus {
+  PAID
+  PARTIALLY_PAID
+  UNPAID
+}
+
+enum ExpenseRecordStatus {
+  ACTIVE
+  CANCELLED
+}
+
+enum PaymentDirection {
+  OUTFLOW_VENDOR
+  INFLOW_CUSTOMER_ADVANCE
+  INFLOW_INVOICE
+  REFUND_IN
+  REFUND_OUT
+}
+
+enum PaymentStatus {
+  CONFIRMED
+  REVERSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum InvoiceMarkupType {
+  NONE
+  PERCENTAGE
+  FIXED
+}
+
+enum InvoiceItemSourceType {
+  INDIVIDUAL_LABOUR
+  GROUP_LABOUR
+  PURCHASE
+  CUSTOM
+}
+
+enum InvoiceExpenseSourceType {
+  WAGE_ACCRUAL
+  GROUP_LABOUR
+  PURCHASE_EXPENSE
+}
+
+enum AttachmentEntityType {
+  ORG_LOGO
+  PROJECT_DOCUMENT
+  SITE_PHOTO
+  EXPENSE_RECEIPT
+  WORKER_PHOTO
+  PAYMENT_PROOF
+  INVOICE_PDF
+  REPORT_EXPORT
+}
+
+enum NotificationChannel {
+  IN_APP
+  TELEGRAM
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  READ
+  FAILED
+}
+
+// ============================================================================
+// 1. SAAS TENANTS, USERS, ROLES & SUBSCRIPTIONS
+// ============================================================================
+
+model Organization {
+  id                       String                   @id @default(cuid())
+  name                     String
+  slug                     String                   @unique
+  logoStorageKey           String?
+  gstin                    String?
+  pan                      String?
+  address                  String?
+  phone                    String?
+  email                    String?
+  currency                 String                   @default("INR")
+  minorUnitExponent        Int                      @default(2)
+  timezone                 String                   @default("Asia/Kolkata")
+  invoicePrefix            String                   @default("ZSB")
+  invoiceNextSeq           Int                      @default(1)
+  workerNextSeq            Int                      @default(1)
+  paymentNextSeq           Int                      @default(1)
+  expenseNextSeq           Int                      @default(1)
+  defaultServiceChargeBps  Int                      @default(0)
+  defaultGstBps            Int                      @default(1800)
+  bankName                 String?
+  bankAccountNoEnc         String?
+  bankIfsc                 String?
+  bankBranch               String?
+  invoiceTerms             String?
+  revenueRecognitionMethod RevenueRecognitionMethod @default(INVOICED)
+  budgetAlertThresholdPct  Int                      @default(80)
+  reminderHourLocal        Int                      @default(19)
+  status                   OrgStatus                @default(ACTIVE)
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+
+  members                OrganizationMember[]
+  subscriptions          Subscription[]
+  clients                Client[]
+  projects               Project[]
+  projectMembers         ProjectMember[]
+  projectBudgets         ProjectBudget[]
+  dailySiteLogs          DailySiteLog[]
+  workerCategories       WorkerCategory[]
+  workers                Worker[]
+  workerWageRates        WorkerWageRate[]
+  projectWorkers         ProjectWorker[]
+  workerOpeningBalances  WorkerOpeningBalance[]
+  workerAdjustments      WorkerAdjustment[]
+  attendanceRecords      AttendanceRecord[]
+  attendanceApprovals    AttendanceApproval[]
+  wageAccruals           WageAccrual[]
+  groupLabourExpenses    GroupLabourExpense[]
+  workerPayments         WorkerPayment[]
+  workerPaymentAllocs    WorkerPaymentAllocation[]
+  vendors                Vendor[]
+  expenses               Expense[]
+  expenseItems           ExpenseItem[]
+  payments               Payment[]
+  paymentAllocations     PaymentAllocation[]
+  invoices               Invoice[]
+  invoiceItems           InvoiceItem[]
+  invoiceExpenseLinks    InvoiceExpenseLink[]
+  attachments            Attachment[]
+  telegramPairingCodes   TelegramPairingCode[]
+  telegramAccounts       TelegramAccount[]
+  telegramSessions       TelegramSession[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  userSessions           UserSession[]
+
+  @@map("organizations")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  phone           String?
+  fullName        String
+  passwordHash    String
+  isPlatformAdmin Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  memberships             OrganizationMember[]
+  sessions                UserSession[]
+  projectMemberships      ProjectMember[]
+  managedProjects         Project[]               @relation("ProjectManager")
+  capturedLocations       Project[]               @relation("LocationCapturer")
+  telegramAccounts        TelegramAccount[]
+  telegramPairingCodes    TelegramPairingCode[]
+  telegramSessions        TelegramSession[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]
+  attendanceApprovals     AttendanceApproval[]
+
+  @@map("users")
+}
+
+model OrganizationMember {
+  id               String   @id @default(cuid())
+  organizationId   String
+  userId           String
+  role             OrgRole
+  scopeAllProjects Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  invitedById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  organizationId     String
+  planCode           SubscriptionPlan   @default(TRIAL)
+  status             SubscriptionStatus @default(TRIALING)
+  maxProjects        Int                @default(10)
+  maxWorkers         Int                @default(250)
+  maxUsers           Int                @default(25)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@map("subscriptions")
+}
+
+model UserSession {
+  id               String    @id @default(cuid())
+  userId           String
+  organizationId   String?
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+// ============================================================================
+// 2. CLIENTS, PROJECTS & SITE LOGS
+// ============================================================================
+
+model Client {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  phone          String?
+  email          String?
+  address        String?
+  gstin          String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  projects     Project[]
+  payments     Payment[]
+  invoices     Invoice[]
+
+  @@index([organizationId])
+  @@map("clients")
+}
+
+model Project {
+  id                       String        @id @default(cuid())
+  organizationId           String
+  clientId                 String?
+  referenceNo              String
+  name                     String
+  projectType              String        @default("General Construction")
+  startDate                DateTime?     @db.Date
+  expectedCompletionDate   DateTime?     @db.Date
+  status                   ProjectStatus @default(ACTIVE)
+  estimatedBudgetMinor     BigInt        @default(0)
+  contractAmountMinor      BigInt        @default(0)
+  billingMethod            BillingMethod @default(FIXED_PRICE)
+  managerUserId            String?
+  description              String?
+  ownerName                String?
+  ownerPhone               String?
+  ownerEmail               String?
+  ownerAddress             String?
+  siteLatitude             Decimal?      @db.Decimal(10, 7)
+  siteLongitude            Decimal?      @db.Decimal(10, 7)
+  siteGpsAccuracyM         Decimal?      @db.Decimal(8, 2)
+  siteLocationCapturedAt   DateTime?
+  siteLocationCapturedById String?
+  googleMapsUrl            String?
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  organization           Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client                 Client?                   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  manager                User?                     @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  locationCapturedBy     User?                     @relation("LocationCapturer", fields: [siteLocationCapturedById], references: [id], onDelete: SetNull)
+  members                ProjectMember[]
+  budgets                ProjectBudget[]
+  dailySiteLogs          DailySiteLog[]
+  assignedWorkers        ProjectWorker[]
+  attendanceRecords      AttendanceRecord[]
+  wageAccruals           WageAccrual[]
+  groupLabourExpenses    GroupLabourExpense[]
+  workerPaymentAllocs    WorkerPaymentAllocation[]
+  workerAdjustments      WorkerAdjustment[]
+  expenses               Expense[]
+  payments               Payment[]
+  paymentAllocations     PaymentAllocation[]
+  invoices               Invoice[]
+  attachments            Attachment[]
+
+  @@unique([organizationId, referenceNo])
+  @@index([organizationId, status])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id             String      @id @default(cuid())
+  organizationId String
+  projectId      String
+  userId         String
+  projectRole    ProjectRole @default(SUPERVISOR)
+  createdAt      DateTime    @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([organizationId, userId])
+  @@map("project_members")
+}
+
+model ProjectBudget {
+  id                   String         @id @default(cuid())
+  organizationId       String
+  projectId            String
+  category             BudgetCategory
+  allocatedAmountMinor BigInt         @default(0)
+  notes                String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, category])
+  @@index([organizationId, projectId])
+  @@map("project_budgets")
+}
+
+model DailySiteLog {
+  id              String        @id @default(cuid())
+  organizationId  String
+  projectId       String
+  logDate         DateTime      @db.Date
+  dayStatus       DayWorkStatus @default(WORK_DAY)
+  workDescription String?
+  notes           String?
+  createdById     String?
+  updatedById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, projectId, logDate])
+  @@index([organizationId, logDate])
+  @@map("daily_site_logs")
+}
+
+// ============================================================================
+// 3. WORKERS, WAGE RATES & LEDGER ADJUSTMENTS
+// ============================================================================
+
+model WorkerCategory {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workers             Worker[]
+  groupLabourExpenses GroupLabourExpense[]
+
+  @@unique([organizationId, name])
+  @@map("worker_categories")
+}
+
+model Worker {
+  id                      String           @id @default(cuid())
+  organizationId          String
+  workerCode              String
+  fullName                String
+  categoryId              String
+  mobileNumber            String?
+  dailyWageMinor          BigInt
+  overtimeHourlyRateMinor BigInt?
+  address                 String?
+  profilePhotoKey         String?
+  joiningDate             DateTime         @db.Date
+  employmentStatus        EmploymentStatus @default(ACTIVE)
+  bankAccountNameEnc      String?
+  bankAccountNoEnc        String?
+  bankIfscEnc             String?
+  bankNameEnc             String?
+  upiIdEnc                String?
+  notes                   String?
+  createdById             String?
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  organization       Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category           WorkerCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  wageRates          WorkerWageRate[]
+  projectAssignments ProjectWorker[]
+  openingBalances    WorkerOpeningBalance[]
+  adjustments        WorkerAdjustment[]
+  attendanceRecords  AttendanceRecord[]
+  wageAccruals       WageAccrual[]
+  payments           WorkerPayment[]
+
+  @@unique([organizationId, workerCode])
+  @@index([organizationId, employmentStatus])
+  @@index([organizationId, fullName])
+  @@map("workers")
+}
+
+model WorkerWageRate {
+  id                      String    @id @default(cuid())
+  organizationId          String
+  workerId                String
+  dailyWageMinor          BigInt
+  overtimeHourlyRateMinor BigInt?
+  effectiveFrom           DateTime  @db.Date
+  effectiveTo             DateTime? @db.Date
+  reason                  String?
+  createdById             String?
+  createdAt               DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  worker       Worker       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, workerId, effectiveFrom])
+  @@map("worker_wage_rates")
+}
+
+model ProjectWorker {
+  id             String    @id @default(cuid())
+  organizationId String
+  projectId      String
+  workerId       String
+  assignedAt     DateTime  @default(now())
+  unassignedAt   DateTime?
+  isActive       Boolean   @default(true)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  worker       Worker       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, workerId])
+  @@index([organizationId, workerId])
+  @@map("project_workers")
+}
+
+model WorkerOpeningBalance {
+  id                  String   @id @default(cuid())
+  organizationId      String
+  workerId            String
+  asOfDate            DateTime @db.Date
+  payableAmountMinor  BigInt   @default(0)
+  advanceBalanceMinor BigInt   @default(0)
+  notes               String?
+  createdById         String?
+  createdAt           DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  worker       Worker       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, workerId])
+  @@map("worker_opening_balances")
+}
+
+model WorkerAdjustment {
+  id                  String           @id @default(cuid())
+  organizationId      String
+  workerId            String
+  projectId           String?
+  adjustmentDate      DateTime         @db.Date
+  signedAmountMinor   BigInt
+  reason              String
+  relatedAttendanceId String?
+  status              AdjustmentStatus @default(APPROVED)
+  createdById         String
+  approvedById        String?
+  approvedAt          DateTime?
+  createdAt           DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  worker       Worker       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, workerId, adjustmentDate])
+  @@map("worker_adjustments")
+}
+
+// ============================================================================
+// 4. ATTENDANCE, WAGE ACCRUALS & GROUP LABOUR
+// ============================================================================
+
+model AttendanceRecord {
+  id                        String           @id @default(cuid())
+  organizationId            String
+  projectId                 String
+  workerId                  String
+  attendanceDate            DateTime         @db.Date
+  workSegment               WorkSegment      @default(DEFAULT)
+  /// Non-null active lock key `${projectId}:${workerId}:${YYYY-MM-DD}:${workSegment}` while status != REVERSED
+  activeKey                 String?
+  attendanceType            AttendanceType   @default(FULL_DAY)
+  unitsMilli                Int
+  hoursWorkedCenti          Int?
+  standardWorkHoursCenti    Int              @default(800)
+  wageRateSnapshotMinor     BigInt
+  overtimeHoursCenti        Int              @default(0)
+  overtimeRateSnapshotMinor BigInt           @default(0)
+  allowanceMinor            BigInt           @default(0)
+  specialAdjustmentMinor    BigInt           @default(0)
+  notes                     String?
+  status                    AttendanceStatus @default(APPROVED)
+  isCrossProjectException   Boolean          @default(false)
+  exceptionReason           String?
+  sourceChannel             SourceChannel    @default(WEB)
+  createdById               String?
+  updatedById               String?
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  worker       Worker               @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  wageAccrual  WageAccrual?
+  approvals    AttendanceApproval[]
+
+  @@unique([organizationId, activeKey])
+  @@index([organizationId, workerId, attendanceDate])
+  @@index([organizationId, projectId, attendanceDate])
+  @@map("attendance_records")
+}
+
+model AttendanceApproval {
+  id                   String                   @id @default(cuid())
+  organizationId       String
+  attendanceRecordId   String
+  action               AttendanceApprovalAction
+  actorUserId          String?
+  justification        String?
+  previousSnapshotJson Json?
+  newSnapshotJson      Json?
+  createdAt            DateTime                 @default(now())
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  attendanceRecord AttendanceRecord @relation(fields: [attendanceRecordId], references: [id], onDelete: Restrict)
+  actor            User?            @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, attendanceRecordId])
+  @@map("attendance_approvals")
+}
+
+model WageAccrual {
+  id                  String        @id @default(cuid())
+  organizationId      String
+  attendanceRecordId  String        @unique
+  workerId            String
+  projectId           String
+  accrualDate         DateTime      @db.Date
+  baseWageMinor       BigInt
+  overtimeWageMinor   BigInt        @default(0)
+  allowanceMinor      BigInt        @default(0)
+  adjustmentMinor     BigInt        @default(0)
+  totalWageMinor      BigInt
+  status              AccrualStatus @default(ACTIVE)
+  reversedByAccrualId String?
+  createdAt           DateTime      @default(now())
+
+  organization       Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  attendanceRecord   AttendanceRecord          @relation(fields: [attendanceRecordId], references: [id], onDelete: Restrict)
+  worker             Worker                    @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  project            Project                   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  paymentAllocations WorkerPaymentAllocation[]
+  invoiceLinks       InvoiceExpenseLink[]
+
+  @@index([organizationId, workerId, status, accrualDate])
+  @@index([organizationId, projectId, accrualDate])
+  @@map("wage_accruals")
+}
+
+model GroupLabourExpense {
+  id               String            @id @default(cuid())
+  organizationId   String
+  projectId        String
+  expenseDate      DateTime          @db.Date
+  categoryId       String
+  subcontractor    String?
+  headcount        Int
+  ratePerHeadMinor BigInt?
+  totalAmountMinor BigInt
+  notes            String?
+  status           GroupLabourStatus @default(APPROVED)
+  sourceChannel    SourceChannel     @default(WEB)
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  category     WorkerCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  invoiceLinks InvoiceExpenseLink[]
+
+  @@index([organizationId, projectId, expenseDate])
+  @@map("group_labour_expenses")
+}
+
+// ============================================================================
+// 5. WORKER PAYMENTS & ALLOCATIONS
+// ============================================================================
+
+model WorkerPayment {
+  id                 String                @id @default(cuid())
+  organizationId     String
+  workerId           String
+  paymentRefNo       String
+  paymentDate        DateTime              @db.Date
+  amountMinor        BigInt
+  paymentType        WorkerPaymentType     @default(WAGE_SETTLEMENT)
+  paymentMethod      PaymentMethod         @default(CASH)
+  paymentSource      String?
+  transactionRef     String?
+  proofAttachmentId  String?
+  allocationStrategy AllocationStrategy    @default(FIFO_OLDEST)
+  notes              String?
+  approvalStatus     PaymentApprovalStatus @default(APPROVED)
+  sourceChannel      SourceChannel         @default(WEB)
+  createdById        String?
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime              @default(now())
+
+  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  worker       Worker                    @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  allocations  WorkerPaymentAllocation[]
+
+  @@unique([organizationId, paymentRefNo])
+  @@index([organizationId, workerId, paymentDate])
+  @@map("worker_payments")
+}
+
+model WorkerPaymentAllocation {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  workerPaymentId      String
+  projectId            String
+  wageAccrualId        String?
+  allocatedAmountMinor BigInt
+  createdAt            DateTime @default(now())
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workerPayment WorkerPayment @relation(fields: [workerPaymentId], references: [id], onDelete: Restrict)
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  wageAccrual   WageAccrual?  @relation(fields: [wageAccrualId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, projectId])
+  @@index([wageAccrualId])
+  @@map("worker_payment_allocations")
+}
+
+// ============================================================================
+// 6. VENDORS, PURCHASES & PROJECT PAYMENTS
+// ============================================================================
+
+model Vendor {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  gstin          String?
+  address        String?
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  expenses     Expense[]
+  payments     Payment[]
+
+  @@index([organizationId, name])
+  @@map("vendors")
+}
+
+model Expense {
+  id                String               @id @default(cuid())
+  organizationId    String
+  projectId         String
+  vendorId          String?
+  expenseRefNo      String
+  purchaseDate      DateTime             @db.Date
+  category          ExpenseCategory      @default(MATERIALS)
+  isQuickEntry      Boolean              @default(false)
+  totalAmountMinor  BigInt
+  paidAmountMinor   BigInt               @default(0)
+  paymentStatus     ExpensePaymentStatus @default(UNPAID)
+  notes             String?
+  status            ExpenseRecordStatus  @default(ACTIVE)
+  sourceChannel     SourceChannel        @default(WEB)
+  createdById       String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project            Project              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  vendor             Vendor?              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  items              ExpenseItem[]
+  paymentAllocations PaymentAllocation[]
+  invoiceLinks       InvoiceExpenseLink[]
+
+  @@unique([organizationId, expenseRefNo])
+  @@index([organizationId, projectId, purchaseDate])
+  @@index([organizationId, vendorId, paymentStatus])
+  @@map("expenses")
+}
+
+model ExpenseItem {
+  id             String  @id @default(cuid())
+  organizationId String
+  expenseId      String
+  itemName       String
+  quantity       Decimal @default(1) @db.Decimal(12, 3)
+  unit           String  @default("nos")
+  unitPriceMinor BigInt
+  lineTotalMinor BigInt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  expense      Expense      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+
+  @@index([expenseId])
+  @@map("expense_items")
+}
+
+model Payment {
+  id             String           @id @default(cuid())
+  organizationId String
+  projectId      String?
+  direction      PaymentDirection
+  vendorId       String?
+  clientId       String?
+  paymentRefNo   String
+  paymentDate    DateTime         @db.Date
+  amountMinor    BigInt
+  paymentMethod  PaymentMethod    @default(CASH)
+  paymentSource  String?
+  transactionRef String?
+  notes          String?
+  status         PaymentStatus    @default(CONFIRMED)
+  createdById    String?
+  createdAt      DateTime         @default(now())
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project?            @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  vendor       Vendor?             @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  client       Client?             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  allocations  PaymentAllocation[]
+
+  @@unique([organizationId, paymentRefNo])
+  @@index([organizationId, projectId, paymentDate])
+  @@index([organizationId, direction])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  paymentId            String
+  projectId            String
+  expenseId            String?
+  invoiceId            String?
+  allocatedAmountMinor BigInt
+  createdAt            DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  payment      Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  expense      Expense?     @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, projectId])
+  @@index([expenseId])
+  @@index([invoiceId])
+  @@map("payment_allocations")
+}
+
+// ============================================================================
+// 7. INVOICING & DOUBLE-BILLING PREVENTION
+// ============================================================================
+
+model Invoice {
+  id                  String            @id @default(cuid())
+  organizationId      String
+  projectId           String
+  clientId            String?
+  invoiceNumber       String
+  billingPeriodStart  DateTime          @db.Date
+  billingPeriodEnd    DateTime          @db.Date
+  issueDate           DateTime?         @db.Date
+  dueDate             DateTime?         @db.Date
+  status              InvoiceStatus     @default(DRAFT)
+  subtotalMinor       BigInt            @default(0)
+  serviceChargeBps    Int               @default(0)
+  serviceChargeMinor  BigInt            @default(0)
+  markupType          InvoiceMarkupType @default(NONE)
+  markupValue         BigInt            @default(0)
+  markupMinor         BigInt            @default(0)
+  discountMinor       BigInt            @default(0)
+  taxableAmountMinor  BigInt            @default(0)
+  gstRateBps          Int               @default(0)
+  isInterstateGst     Boolean           @default(false)
+  cgstMinor           BigInt            @default(0)
+  sgstMinor           BigInt            @default(0)
+  igstMinor           BigInt            @default(0)
+  totalAmountMinor    BigInt            @default(0)
+  advanceAppliedMinor BigInt            @default(0)
+  amountPaidMinor     BigInt            @default(0)
+  balanceDueMinor     BigInt            @default(0)
+  paymentTerms        String?
+  notes               String?
+  issuedSnapshotJson  Json?
+  pdfAttachmentId     String?
+  createdById         String?
+  issuedById          String?
+  issuedAt            DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project            Project              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  client             Client?              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  items              InvoiceItem[]
+  expenseLinks       InvoiceExpenseLink[]
+  paymentAllocations PaymentAllocation[]
+
+  @@unique([organizationId, invoiceNumber])
+  @@index([organizationId, projectId, status])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id             String                @id @default(cuid())
+  organizationId String
+  invoiceId      String
+  sourceType     InvoiceItemSourceType @default(CUSTOM)
+  description    String
+  quantity       Decimal               @default(1) @db.Decimal(12, 3)
+  unit           String                @default("unit")
+  unitPriceMinor BigInt
+  lineTotalMinor BigInt
+  sortOrder      Int                   @default(0)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model InvoiceExpenseLink {
+  id                   String                   @id @default(cuid())
+  organizationId       String
+  invoiceId            String
+  sourceType           InvoiceExpenseSourceType
+  wageAccrualId        String?
+  groupLabourExpenseId String?
+  expenseId            String?
+  /// Non-null unique lock key `${sourceType}:${sourceId}` while isActive = true
+  activeLinkKey        String?
+  allocatedAmountMinor BigInt
+  isActive             Boolean                  @default(true)
+  createdAt            DateTime                 @default(now())
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invoice            Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  wageAccrual        WageAccrual?        @relation(fields: [wageAccrualId], references: [id], onDelete: Restrict)
+  groupLabourExpense GroupLabourExpense? @relation(fields: [groupLabourExpenseId], references: [id], onDelete: Restrict)
+  expense            Expense?            @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, activeLinkKey])
+  @@index([invoiceId])
+  @@map("invoice_expense_links")
+}
+
+// ============================================================================
+// 8. ATTACHMENTS, TELEGRAM, NOTIFICATIONS, AUDIT & JOBS
+// ============================================================================
+
+model Attachment {
+  id             String               @id @default(cuid())
+  organizationId String
+  entityType     AttachmentEntityType
+  entityId       String
+  projectId      String?
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  storageKey     String               @unique
+  sha256         String
+  uploadedById   String?
+  createdAt      DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, entityType, entityId])
+  @@map("attachments")
+}
+
+model TelegramPairingCode {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String
+  codeHash       String    @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("telegram_pairing_codes")
+}
+
+model TelegramAccount {
+  id               String    @id @default(cuid())
+  organizationId   String
+  userId           String
+  telegramUserId   BigInt
+  telegramChatId   BigInt
+  telegramUsername String?
+  firstName        String?
+  isActive         Boolean   @default(true)
+  linkedAt         DateTime  @default(now())
+  unlinkedAt       DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([telegramUserId, organizationId])
+  @@index([telegramUserId, isActive])
+  @@map("telegram_accounts")
+}
+
+model TelegramSession {
+  id             String   @id @default(cuid())
+  telegramUserId BigInt
+  chatId         BigInt
+  organizationId String
+  userId         String
+  workflow       String
+  step           String
+  stateJson      Json
+  expiresAt      DateTime
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([telegramUserId, chatId])
+  @@map("telegram_sessions")
+}
+
+model ProcessedTelegramUpdate {
+  id          String   @id @default(cuid())
+  updateId    BigInt   @unique
+  chatId      BigInt?
+  processedAt DateTime @default(now())
+
+  @@map("processed_telegram_updates")
+}
+
+model Notification {
+  id             String              @id @default(cuid())
+  organizationId String
+  userId         String?
+  projectId      String?
+  type           String
+  title          String
+  message        String
+  channel        NotificationChannel @default(IN_APP)
+  status         NotificationStatus  @default(PENDING)
+  dedupeKey      String?             @unique
+  sentAt         DateTime?
+  readAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id             String        @id @default(cuid())
+  organizationId String?
+  actorUserId    String?
+  actorRole      String?
+  channel        SourceChannel @default(WEB)
+  action         String
+  entityType     String
+  entityId       String
+  ipAddress      String?
+  metadataJson   Json?
+  createdAt      DateTime      @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model BackupRecord {
+  id          String   @id @default(cuid())
+  fileName    String
+  storageKey  String
+  sizeBytes   BigInt
+  sha256      String
+  status      String
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@map("backup_records")
+}

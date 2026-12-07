@@ -1,0 +1,27 @@
+{
+  "name": "zoltree-sitebooks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zoltree SiteBooks — Multi-tenant Construction Project, Labour, Wage & Project Accounting SaaS",
+  "workspaces": [
+    "packages/shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "build:shared": "npm --workspace=packages/shared run build",
+    "build:backend": "npm --workspace=backend run build",
+    "build:frontend": "npm --workspace=frontend run build",
+    "build": "npm run build:shared && npm run build:backend && npm run build:frontend",
+    "test": "npm --workspace=packages/shared run test && npm --workspace=backend run test",
+    "prisma:generate": "npm --workspace=backend run prisma:generate",
+    "prisma:migrate": "npm --workspace=backend run prisma:migrate",
+    "prisma:seed": "npm --workspace=backend run prisma:seed",
+    "typecheck": "npm --workspace=packages/shared run typecheck && npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

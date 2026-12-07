@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: zoltree-sitebooks
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: BACKUP_ENCRYPTION_KEY
+        generateValue: true
+      - key: TELEGRAM_MODE
+        value: disabled
+      - key: ENABLE_BACKGROUND_JOBS
+        value: "true"
