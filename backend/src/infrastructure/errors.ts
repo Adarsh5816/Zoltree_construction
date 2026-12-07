@@ -82,6 +82,36 @@ export function errorMiddleware(
       });
       return;
     }
+    console.error('Database known error:', err.code, err.message);
+    res.status(500).json({
+      error: {
+        code: `DB_${err.code}`,
+        message: sanitizeDbError(err.message),
+      },
+    });
+    return;
+  }
+
+  if (err instanceof Prisma.PrismaClientUnknownRequestError) {
+    console.error('Database unknown error:', err.message);
+    res.status(500).json({
+      error: {
+        code: 'DB_UNKNOWN_ERROR',
+        message: sanitizeDbError(err.message),
+      },
+    });
+    return;
+  }
+
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    console.error('Database validation error:', err.message);
+    res.status(500).json({
+      error: {
+        code: 'DB_VALIDATION_ERROR',
+        message: sanitizeDbError(err.message),
+      },
+    });
+    return;
   }
 
   if (err instanceof Prisma.PrismaClientInitializationError) {
@@ -99,7 +129,10 @@ export function errorMiddleware(
   res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
+      message:
+        err instanceof Error
+          ? `${err.name}: ${sanitizeDbError(err.message)}`
+          : 'An unexpected error occurred',
     },
   });
 }

@@ -2,9 +2,31 @@ import { PrismaClient } from '@prisma/client';
 
 const globalForPrisma = globalThis as unknown as { __zoltreePrisma?: PrismaClient };
 
+function resolveDatabaseUrl(): string | undefined {
+  const raw = process.env.DATABASE_URL?.trim();
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.port === '6543' && !parsed.searchParams.has('pgbouncer')) {
+      parsed.searchParams.set('pgbouncer', 'true');
+    }
+    if (parsed.hostname.endsWith('.supabase.com') || parsed.hostname.endsWith('.supabase.co')) {
+      if (!parsed.searchParams.has('sslmode')) {
+        parsed.searchParams.set('sslmode', 'require');
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
+}
+
+const datasourceUrl = resolveDatabaseUrl();
+
 export const prisma =
   globalForPrisma.__zoltreePrisma ??
   new PrismaClient({
+    ...(datasourceUrl ? { datasourceUrl } : {}),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 
