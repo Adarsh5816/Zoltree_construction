@@ -5,10 +5,10 @@
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "frontend/dist",
   "functions": {
-    "api/index.ts": {
+    "api/[...all].mjs": {
       "maxDuration": 30,
       "memory": 1024,
-      "includeFiles": "{backend/dist/**,packages/shared/dist/**,node_modules/.prisma/**,node_modules/@sparticuz/chromium/**}"
+      "includeFiles": "{backend/package.json,backend/dist/**,packages/shared/package.json,packages/shared/dist/**,node_modules/.prisma/**,node_modules/@prisma/**,node_modules/@sparticuz/chromium/**}"
     }
   },
   "crons": [
@@ -19,12 +19,8 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api"
-    },
-    {
       "source": "/health",
-      "destination": "/api"
+      "destination": "/api/health"
     },
     {
       "source": "/((?!api/|assets/|brand/|manifest\\.webmanifest|sw\\.js).*)",
